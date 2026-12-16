@@ -7,7 +7,7 @@ if let path = ProcessInfo.processInfo.environment["LOOM_NATIVE_DEVELOPMENT_PATH"
     nativeDependency = .package(path: path)
 } else {
     nativeDependency = .package(url: "https://github.com/gnaservicesinc/LoomFactory.git",
-        revision: "584df10798e4cc0be79c7ee2b338a1bb7d1204ee")
+        revision: "05ffc0f4180f5db7b6f1c12cbf49aeaf2bf4346d")
 }
 
 let package = Package(

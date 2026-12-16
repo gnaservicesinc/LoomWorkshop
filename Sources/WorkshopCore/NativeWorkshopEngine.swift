@@ -340,8 +340,16 @@ struct NativeWorkshopEngine: Sendable {
                     guard shape.count == 4, shape[0] == 1, shape[1] == 3 else {
                         throw WorkshopError("The installed classifier requires an unsupported tensor input.")
                     }
-                    value = MLFeatureValue(multiArray: try Self.classifierArray(try NativeImages.readRGB(from: sample.input, cancellation: cancellation),
-                        width: shape[3], height: shape[2], center: descriptor.architecture != "create-ml-image-classifier-v1"))
+                    if inputName == "native_rgb" {
+                        let image = try NativeImages.classifierRGB(from: sample.input, cancellation: cancellation)
+                        guard (shape[3]...8192).contains(image.width), (shape[2]...8192).contains(image.height) else {
+                            throw WorkshopError("\(sample.input.lastPathComponent) needs at least \(shape[3]) native pixels on each side for Loom Classifier V2.")
+                        }
+                        value = MLFeatureValue(multiArray: try Self.nativeClassifierArray(image, cancellation: cancellation))
+                    } else {
+                        value = MLFeatureValue(multiArray: try Self.classifierArray(try NativeImages.readRGB(from: sample.input, cancellation: cancellation),
+                            width: shape[3], height: shape[2], center: descriptor.architecture != "create-ml-image-classifier-v1"))
+                    }
                 } else { throw WorkshopError("The installed classifier requires an image or RGB tensor input.") }
                 let result = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: [inputName: value]))
                 let label = result.featureValue(for: outputName)?.stringValue
@@ -572,6 +580,21 @@ struct NativeWorkshopEngine: Sendable {
     }
     static func json(_ object: [String: Any], to path: URL) throws {
         try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]).write(to: path, options: .atomic)
+    }
+    private static func nativeClassifierArray(_ image: NativeImage, cancellation: NativeCancellation) throws -> MLMultiArray {
+        let array = try MLMultiArray(shape: [1, 3, NSNumber(value: image.height), NSNumber(value: image.width)], dataType: .float32)
+        let strides = array.strides.map(\.intValue)
+        let destination = array.dataPointer.assumingMemoryBound(to: Float.self)
+        for y in 0..<image.height {
+            if y % 64 == 0 { try cancellation.check() }
+            for x in 0..<image.width {
+                let base = (y * image.width + x) * 3
+                for channel in 0..<3 {
+                    destination[channel * strides[1] + y * strides[2] + x * strides[3]] = image.values[base + channel]
+                }
+            }
+        }
+        return array
     }
     private static func classifierArray(_ image: NativeImage, width: Int, height: Int, center: Bool) throws -> MLMultiArray {
         let array = try MLMultiArray(shape: [1, 3, NSNumber(value: height), NSNumber(value: width)], dataType: .float32)

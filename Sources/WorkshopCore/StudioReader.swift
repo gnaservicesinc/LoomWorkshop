@@ -102,10 +102,11 @@ func readStudio(_ application: URL, cancellation: NativeCancellation? = nil) thr
             }
         }
     }
-    if manifest.classifier.architecture == "create-ml-image-classifier-v1" {
+    if ["create-ml-image-classifier-v1", "loom-factory-texture-cnn-v2"].contains(manifest.classifier.architecture) {
         try cancellation?.check()
         let source = try modelPath(manifest.classifier.path, in: root)
         let compiled = source.pathExtension == "mlmodelc" ? source : try MLModel.compileModel(at: source)
+        defer { if source.pathExtension != "mlmodelc" { try? FileManager.default.removeItem(at: compiled) } }
         try cancellation?.check()
         let configuration = MLModelConfiguration(); configuration.computeUnits = .cpuOnly
         let description = try MLModel(contentsOf: compiled, configuration: configuration).modelDescription
@@ -117,6 +118,13 @@ func readStudio(_ application: URL, cancellation: NativeCancellation? = nil) thr
               Set(labels).count == labels.count,
               Set(labels) == Set(manifest.classifier.labels.map(\.classifierValue)) else {
             throw WorkshopError("Texture Studio's fixed classifier does not match its dataset catalog. Rebuild Texture Studio with a complete Loom Factory export.")
+        }
+        if manifest.classifier.architecture == "loom-factory-texture-cnn-v2" {
+            guard input == "native_rgb", output == "category",
+                  let shape = feature.multiArrayConstraint?.shape.map(\.intValue),
+                  shape.count == 4, shape[2] == shape[3], [1024, 2048].contains(shape[2]) else {
+                throw WorkshopError("Loom Classifier V2 requires its native 1K or 2K RGB tensor contract.")
+            }
         }
         if let constraint = feature.imageConstraint {
             guard constraint.pixelsWide > 0, constraint.pixelsHigh > 0,

@@ -1,12 +1,12 @@
 {
-  "originHash" : "ca61813e96d770002849560ad7e75d9443a2edce7b5c95cd31cd34a3b2747924",
+  "originHash" : "28ac1fc54f8e9879a01f9e12d5e7d65abb49431e4463944806fb0ab7d5752672",
   "pins" : [
     {
       "identity" : "loomfactory",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/gnaservicesinc/LoomFactory.git",
       "state" : {
-        "revision" : "584df10798e4cc0be79c7ee2b338a1bb7d1204ee"
+        "revision" : "05ffc0f4180f5db7b6f1c12cbf49aeaf2bf4346d"
       }
     }
   ],
